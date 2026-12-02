@@ -21,6 +21,7 @@ import {
   insertTable,
   isActionActive,
   isActionEnabled,
+  isInTableCell,
   mediaKindForUrl,
   parseCoords,
   parseUrlList,
@@ -591,5 +592,29 @@ describe('state helpers', () => {
       },
     };
     expect(isActionActive(action, mockEditor())).toBe(false);
+  });
+});
+
+// Telegram shows a table cell as plain text, so every menu action is refused
+// while the caret is inside one — otherwise the user inserts media or styling
+// that silently vanishes on send.
+describe('table cells take plain text only', () => {
+  const inCell = () => mockEditor({ active: ['tableCell'] });
+
+  it('detects the caret being inside a cell', () => {
+    expect(isInTableCell(inCell())).toBe(true);
+    expect(isInTableCell(mockEditor({ active: ['tableHeader'] }))).toBe(true);
+    expect(isInTableCell(mockEditor({ active: ['paragraph'] }))).toBe(false);
+    expect(isInTableCell(null)).toBe(false);
+  });
+
+  it('disables every action inside a cell', () => {
+    for (const action of allActions()) {
+      expect(isActionEnabled(action, inCell()), action.id).toBe(false);
+    }
+  });
+
+  it('leaves actions enabled outside a table', () => {
+    expect(isActionEnabled(FORMAT_ACTIONS[0], mockEditor({ active: ['paragraph'] }))).toBe(true);
   });
 });

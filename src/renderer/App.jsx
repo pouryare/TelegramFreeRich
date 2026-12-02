@@ -24,6 +24,7 @@ import { ToastProvider, useToast } from './components/Toast.jsx';
 import TableBubble from './components/TableBubble.jsx';
 import Toolbar from './components/Toolbar.jsx';
 import useTfrEditor from './components/useTfrEditor.js';
+import { lookupUpload, resolveUpload } from './lib/uploads.js';
 import { I18nProvider, useI18n } from './i18n/index.js';
 import {
   buildChecklistBody,
@@ -52,7 +53,7 @@ const DRAFT_ID = 1;
 function Shell({ lang, onLangChange }) {
   const { t, dir } = useI18n();
   const toast = useToast();
-  const { askText, askLink, confirm } = useDialogs();
+  const { askText, askLink, askMedia, confirm } = useDialogs();
 
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || DEFAULT_THEME);
   const [settings, setSettings] = useState(() => ({
@@ -82,6 +83,7 @@ function Shell({ lang, onLangChange }) {
     onUpdate: handleUpdate,
     // Read through the ref so the gallery labels follow a language change.
     t: (key) => tRef.current(key),
+    onPasteRejected: (reason) => toast(tRef.current(`toast.tablePaste.${reason}`), 'error'),
   });
 
   /* ── persisted preferences ── */
@@ -124,7 +126,10 @@ function Shell({ lang, onLangChange }) {
 
   /* ── services handed to the action registry ── */
 
-  const notify = useCallback((key, type) => toast(tRef.current(key), type), [toast]);
+  const notify = useCallback(
+    (key, type, params) => toast(tRef.current(key, params), type),
+    [toast],
+  );
 
   const toggleRtl = useCallback(() => {
     setIsRtl((prev) => {
@@ -133,7 +138,10 @@ function Shell({ lang, onLangChange }) {
     });
   }, [notify]);
 
-  const ctx = useMemo(() => ({ askText, askLink, notify }), [askText, askLink, notify]);
+  const ctx = useMemo(
+    () => ({ askText, askLink, askMedia, notify }),
+    [askText, askLink, askMedia, notify],
+  );
 
   /* ── send ── */
 
@@ -176,10 +184,22 @@ function Shell({ lang, onLangChange }) {
       // is used exactly when both of those hold.
       const businessId = settings.businessConnectionId || '';
       const asChecklist = !!businessId && isPrivateChatId(settings.chatId);
-      const message = serializeEditorHtml(html, { inlineChecklist: !asChecklist });
+      const message = serializeEditorHtml(html, {
+        inlineChecklist: !asChecklist,
+        resolveUpload,
+      });
       const limits = checkLimits(message);
       if (!limits.ok) {
         notify(`toast.limit.${limits.reason}`, 'error');
+        setSending(false);
+        return;
+      }
+
+      // Local files travel inside the sendRichMessage request itself, so they
+      // work for a normal send only: drafts cannot upload files, and editing a
+      // message is not documented to accept them.
+      if (message.uploads.length > 0 && mode !== 'rich') {
+        notify('toast.uploadSendOnly', 'error');
         setSending(false);
         return;
       }
@@ -225,9 +245,21 @@ function Shell({ lang, onLangChange }) {
       }
 
       if (message.html) {
-        const options = { isRtl };
+        const options = { isRtl, uploads: message.uploads };
         let result;
-        if (mode === 'draft') {
+        if (message.uploads.length > 0) {
+          notify('toast.uploading', 'info');
+          const files = await Promise.all(
+            message.uploads.map(async (upload) => {
+              const { file } = lookupUpload(upload.src);
+              return { id: upload.id, name: file.name, mime: file.type, data: await file.arrayBuffer() };
+            }),
+          );
+          result = await window.app.sendRichUpload({
+            body: buildRichMessageBody(message.html, settings.chatId, options),
+            files,
+          });
+        } else if (mode === 'draft') {
           result = await window.app.api(
             'sendRichMessageDraft',
             buildDraftBody(message.html, settings.chatId, DRAFT_ID, options),

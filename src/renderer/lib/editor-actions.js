@@ -51,6 +51,8 @@ import {
   UnderlineIcon,
 } from '../components/Icons.jsx';
 import { sanitizeUrl } from '../../shared/utils.js';
+import { UPLOAD_LIMITS, detectUploadKind, withinUploadLimit } from '../../shared/uploads.js';
+import { registerUpload } from './uploads.js';
 
 /** Convenience: run a chained command on a focused editor. */
 const chain = (editor) => editor.chain().focus();
@@ -400,6 +402,45 @@ export function parseCoords(raw) {
   return { latitude, longitude };
 }
 
+/**
+ * Ask for a URL or a local file. Falls back to a plain text prompt when the host
+ * has no media dialog (unit tests, embedding), so URL entry keeps working there.
+ * @param {object} ctx
+ * @param {{ titleKey: string, placeholder: string, accept: string }} options
+ * @returns {Promise<{ url?: string, file?: File }|null>}
+ */
+async function askMediaSource(ctx, options) {
+  if (ctx.askMedia) return ctx.askMedia(options);
+  const raw = await ctx.askText({ titleKey: options.titleKey, placeholder: options.placeholder });
+  return raw ? { url: raw } : null;
+}
+
+/**
+ * Insert a file picked from disk. It is shown through a `blob:` URL and only
+ * uploaded when the message is sent (see `shared/uploads.js`).
+ *
+ * @param {object} editor
+ * @param {object} ctx
+ * @param {File} file
+ * @param {Array<'photo'|'video'|'audio'>} allowed
+ * @returns {boolean} whether the file was inserted
+ */
+export function insertLocalFile(editor, ctx, file, allowed) {
+  const kind = detectUploadKind(file);
+  if (!kind || !allowed.includes(kind)) {
+    ctx.notify('toast.uploadUnsupported', 'error');
+    return false;
+  }
+  if (!withinUploadLimit(kind, file.size)) {
+    ctx.notify('toast.uploadTooLarge', 'error', { limit: Math.round(UPLOAD_LIMITS[kind] / 1048576) });
+    return false;
+  }
+  const src = registerUpload(file, kind);
+  if (kind === 'photo') chain(editor).setImage({ src }).run();
+  else chain(editor).setMediaBlock({ kind, src }).run();
+  return true;
+}
+
 export const MEDIA_ACTIONS = [
   {
     id: 'photoOrVideo',
@@ -407,10 +448,17 @@ export const MEDIA_ACTIONS = [
     icon: ImageIcon,
     note: 'media.photoOrVideoNote',
     run: async (editor, ctx) => {
-      const raw = await ctx.askText({
+      const picked = await askMediaSource(ctx, {
         titleKey: 'media.photoOrVideo',
         placeholder: 'https://a.jpg, https://b.mp4',
+        accept: 'image/jpeg,image/png,image/webp,video/*',
       });
+      if (!picked) return;
+      if (picked.file) {
+        insertLocalFile(editor, ctx, picked.file, ['photo', 'video']);
+        return;
+      }
+      const raw = picked.url;
       if (!raw) return;
       const urls = parseUrlList(raw);
       if (!urls.length) {
@@ -433,10 +481,17 @@ export const MEDIA_ACTIONS = [
     i18nKey: 'media.audioFile',
     icon: AudioIcon,
     run: async (editor, ctx) => {
-      const raw = await ctx.askText({
+      const picked = await askMediaSource(ctx, {
         titleKey: 'media.audioFile',
         placeholder: 'https://example.com/song.mp3',
+        accept: 'audio/*',
       });
+      if (!picked) return;
+      if (picked.file) {
+        insertLocalFile(editor, ctx, picked.file, ['audio']);
+        return;
+      }
+      const raw = picked.url;
       if (!raw) return;
       const [url] = parseUrlList(raw);
       if (!url) {
@@ -611,6 +666,24 @@ export function filterActions(actions, query, translate) {
 }
 
 /**
+ * Whether the caret sits inside a table cell.
+ *
+ * Telegram renders a table cell as plain text: media is dropped by the
+ * serializer and inline styles do not survive, so anything that inserts or
+ * formats more than text is refused there rather than silently doing nothing.
+ * @param {object|null} editor
+ * @returns {boolean}
+ */
+export function isInTableCell(editor) {
+  if (!editor) return false;
+  try {
+    return editor.isActive('tableCell') || editor.isActive('tableHeader');
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Resolve whether an action is currently enabled.
  * @param {object} action
  * @param {object|null} editor
@@ -618,6 +691,8 @@ export function filterActions(actions, query, translate) {
  */
 export function isActionEnabled(action, editor) {
   if (!editor) return false;
+  // A table cell takes plain text only — no action in the menus applies there.
+  if (isInTableCell(editor)) return false;
   if (typeof action.enabled !== 'function') return true;
   return !!action.enabled(editor);
 }

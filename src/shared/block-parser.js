@@ -10,10 +10,14 @@
 
 import { BlockType } from './block-types.js';
 import { hasFormatting, parseInlineSegments, segmentsToText } from './inline-parser.js';
-import { MEDIA_SCHEMES, safeUrl } from './html-serializer.js';
+import { EDITOR_MEDIA_SCHEMES, safeUrl } from './html-serializer.js';
 
-/** Media the message cannot carry should not render in a preview of it. */
-const mediaUrl = (raw) => safeUrl(raw || '', MEDIA_SCHEMES);
+/**
+ * Media the message cannot carry should not render in a preview of it. `blob:`
+ * is the one exception: it is a file the user picked from disk, which the
+ * serializer uploads with the message (see `shared/uploads.js`).
+ */
+const mediaUrl = (raw) => safeUrl(raw || '', EDITOR_MEDIA_SCHEMES);
 
 /**
  * Map of DOM tag names to BlockType constants.

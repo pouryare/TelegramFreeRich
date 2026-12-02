@@ -1,13 +1,13 @@
 {
   "name": "telegramfreerich",
-  "version": "5.5.0",
+  "version": "5.5.1",
   "description": "Free Rich Text Editor for Telegram — Desktop Edition",
   "author": "Aporis3674",
   "license": "MIT",
-  "homepage": "https://github.com/Aporis3674/TelegramFreeRich",
+  "homepage": "https://github.com/pouryare/TelegramFreeRich",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Aporis3674/TelegramFreeRich.git"
+    "url": "https://github.com/pouryare/TelegramFreeRich.git"
   },
   "main": "src/main/main.js",
   "scripts": {
@@ -100,5 +100,8 @@
     "vite": "^6.0.0",
     "vitest": "^2.1.0",
     "wait-on": "^8.0.0"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true
   }
 }

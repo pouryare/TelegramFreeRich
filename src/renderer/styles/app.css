@@ -516,3 +516,22 @@
   background: var(--hover);
   color: var(--text);
 }
+
+/* Media dialog: choose-a-file button and drop zone under the URL field. */
+.dialog-drop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px dashed var(--border, rgba(127, 127, 127, 0.45));
+  border-radius: 8px;
+}
+.dialog-drop.over {
+  border-style: solid;
+  background: rgba(127, 127, 127, 0.12);
+}
+.dialog-drop-hint {
+  font-size: 12px;
+  opacity: 0.7;
+}

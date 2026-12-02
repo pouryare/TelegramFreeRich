@@ -10,7 +10,7 @@
 
 import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core';
 import { mediaKindForUrl } from '../lib/editor-actions.js';
-import { MEDIA_SCHEMES, safeUrl } from '../../shared/html-serializer.js';
+import { EDITOR_MEDIA_SCHEMES, MEDIA_SCHEMES, safeUrl } from '../../shared/html-serializer.js';
 
 /* ─────────────────────── Gallery node view helpers ─────────────────────── */
 
@@ -451,11 +451,11 @@ export const MediaBlock = Node.create({
       // not show media the serializer will drop.
       {
         tag: 'video[src]',
-        getAttrs: (el) => ({ kind: 'video', src: safeUrl(el.getAttribute('src'), MEDIA_SCHEMES) }),
+        getAttrs: (el) => ({ kind: 'video', src: safeUrl(el.getAttribute('src'), EDITOR_MEDIA_SCHEMES) }),
       },
       {
         tag: 'audio[src]',
-        getAttrs: (el) => ({ kind: 'audio', src: safeUrl(el.getAttribute('src'), MEDIA_SCHEMES) }),
+        getAttrs: (el) => ({ kind: 'audio', src: safeUrl(el.getAttribute('src'), EDITOR_MEDIA_SCHEMES) }),
       },
     ];
   },

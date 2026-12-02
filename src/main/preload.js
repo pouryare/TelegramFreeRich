@@ -27,6 +27,13 @@ contextBridge.exposeInMainWorld('app', {
   api: (method, body) => ipcRenderer.invoke('tg-api', { method, body }),
 
   /**
+   * Send a rich message together with local files (multipart, via main).
+   * @param {{ body: object, files: Array<{ id: string, name: string, mime: string, data: ArrayBuffer }> }} payload
+   * @returns {Promise<object>} API response.
+   */
+  sendRichUpload: (payload) => ipcRenderer.invoke('tg-send-upload', payload),
+
+  /**
    * Save settings — encrypted via safeStorage.
    * @param {{ token?: string, chatId?: string, lang?: string }} settings
    */

@@ -16,6 +16,7 @@ import Popover from './Popover.jsx';
 import InsertPalette from './InsertPalette.jsx';
 import { MAX_CHARS } from '../../shared/constants.js';
 import { CheckIcon, SendIcon, TrashIcon, WandIcon } from './Icons.jsx';
+import { isActionEnabled } from '../lib/editor-actions.js';
 import { useI18n } from '../i18n/index.js';
 
 const MODES = [
@@ -56,6 +57,11 @@ export default function BottomBar({
     (action) => {
       setPaletteOpen(false);
       if (!editor) return;
+      // A table cell takes plain text only.
+      if (!isActionEnabled(action, editor)) {
+        ctx.notify('toast.tableCellPlainText', 'info');
+        return;
+      }
       Promise.resolve(action.run(editor, ctx)).catch(() =>
         ctx.notify('toast.networkError', 'error'),
       );

@@ -8,12 +8,16 @@
 <p align="center"><em>چون بات‌ها نباید از انسان‌ها حقوق بیشتری داشته باشند.</em></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-5.5.0-2ca5e0" alt="نسخه ۵٫۵٫۰">
+  <sub>فورکی از <a href="https://github.com/Aporis3674/TelegramFreeRich">Aporis3674/TelegramFreeRich</a> — نگهداری‌شده توسط <a href="https://github.com/pouryare">pouryare</a></sub>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-5.5.1-2ca5e0" alt="نسخه ۵٫۵٫۱">
   <img src="https://img.shields.io/badge/Bot%20API-10.1-2ca5e0?logo=telegram&logoColor=white" alt="Bot API 10.1">
   <img src="https://img.shields.io/badge/Electron-35-47848f?logo=electron&logoColor=white" alt="Electron 35">
   <img src="https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white" alt="React 19">
   <img src="https://img.shields.io/badge/TipTap-2-8b5cf6" alt="TipTap 2">
-  <img src="https://img.shields.io/badge/tests-265%20passing-4fc3a1" alt="۲۶۵ تست">
+  <img src="https://img.shields.io/badge/tests-359%20passing-4fc3a1" alt="۳۵۹ تست">
   <img src="https://img.shields.io/badge/license-MIT-8b99a7" alt="MIT">
 </p>
 
@@ -59,7 +63,7 @@
 کپی کن. بات را به‌عنوان ادمین به کانال یا گروهت اضافه کن.
 
 **۲ — نصب کن.** بسته را از
-[آخرین انتشار](https://github.com/Aporis3674/TelegramFreeRich/releases/latest) بگیر:
+[آخرین انتشار](https://github.com/pouryare/TelegramFreeRich/releases/latest) بگیر:
 
 | سیستم | فایل | توضیح |
 |---|---|---|
@@ -154,9 +158,9 @@ npm run dev
 | **Aa** | **قالب‌بندی** ← عنوان (H1 تا H6 را باز می‌کند)، متن، نقل‌قول، نقل‌قول برجسته، **منبع نقل‌قول** (همان `<cite>`)، بلوک کد، پاورقی، جداکننده |
 | **B** | **سبک متن** ← پررنگ، کج، زیرخط‌دار، خط‌خورده، اسپویلر، زیرنویس، بالانویس، هایلایت |
 | ☰ | **درج فهرست** ← شماره‌دار، نقطه‌ای، چک‌لیست *(بخش [چک‌لیست‌ها](#checklists))*، بخش تاشو |
-| ▦ | **درج جدول** ← یک جدول ۳×۳ آمادهٔ ویرایش؛ نوار شناور ردیف و ستون را کم و زیاد می‌کند و پهنای ستون‌ها با موس کشیده می‌شود |
+| ▦ | **درج جدول** ← یک جدول ۳×۳ آمادهٔ ویرایش؛ نوار شناور ردیف و ستون را کم و زیاد می‌کند و پهنای ستون‌ها با موس کشیده می‌شود. **چسباندن از Excel / Google Sheets / TSV** داخل یک سلول، داده را بین سلول‌ها پخش می‌کند و جدول را در صورت نیاز بزرگ می‌کند (تا ۲۰ ستون) |
 | 🔗 | **درج پیوند** ← پنل *ساخت پیوند* با دو فیلد **متن** و **نشانی** |
-| 🖼 | **درج رسانه** ← عکس یا ویدیو (دو مورد یا بیشتر، اسلایدشو می‌شود)، فایل صوتی، موقعیت مکانی، **کپشن…** (همان `<figcaption>` زیر رسانه) |
+| 🖼 | **درج رسانه** ← عکس یا ویدیو (دو لینک یا بیشتر، اسلایدشو می‌شود)، فایل صوتی — هرکدام با لینک **یا با *انتخاب فایل…* / کشیدن و رها کردن از دیسک** (عکس JPEG/PNG/WebP تا ۱۰ مگابایت، ویدیو/صدا تا ۵۰ مگابایت؛ همراه خود پیام آپلود می‌شود، فقط در حالت ارسال معمولی)، موقعیت مکانی، **کپشن…** (همان `<figcaption>` زیر رسانه) |
 | Σ | **درج فرمول** ← فرمول را می‌پرسد و بلوک ریاضی می‌گذارد |
 | ✦ | پالت درج — جست‌وجوی همهٔ بلوک‌ها و قالب‌ها با نام |
 | 🗑 ➤ | پاک‌کردن پیام · ارسال (با کلیک راست: پیام غنی، پیش‌نویس یا ویرایش) |

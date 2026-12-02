@@ -8,12 +8,16 @@
 <p align="center"><em>Because bots should not have more rights than humans.</em></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-5.5.0-2ca5e0" alt="Version 5.5.0">
+  <sub>Fork of <a href="https://github.com/Aporis3674/TelegramFreeRich">Aporis3674/TelegramFreeRich</a> — maintained by <a href="https://github.com/pouryare">pouryare</a></sub>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-5.5.1-2ca5e0" alt="Version 5.5.1">
   <img src="https://img.shields.io/badge/Bot%20API-10.1-2ca5e0?logo=telegram&logoColor=white" alt="Bot API 10.1">
   <img src="https://img.shields.io/badge/Electron-35-47848f?logo=electron&logoColor=white" alt="Electron 35">
   <img src="https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white" alt="React 19">
   <img src="https://img.shields.io/badge/TipTap-2-8b5cf6" alt="TipTap 2">
-  <img src="https://img.shields.io/badge/tests-265%20passing-4fc3a1" alt="265 tests">
+  <img src="https://img.shields.io/badge/tests-359%20passing-4fc3a1" alt="359 tests">
   <img src="https://img.shields.io/badge/license-MIT-8b99a7" alt="MIT">
 </p>
 
@@ -51,6 +55,31 @@ No coding, no server, no subscription. Point the app at a bot token and a chat, 
 
 ---
 
+## What this fork changes
+
+This is a fork of
+[Aporis3674/TelegramFreeRich](https://github.com/Aporis3674/TelegramFreeRich), kept in sync with
+upstream and adding the fixes and features below. Everything upstream has is still here.
+
+**5.5.1**
+
+- **Fixed: pasting a spreadsheet into a table.** Copying a range from Excel or Google Sheets and
+  pasting it into a single cell used to duplicate the whole range into every cell and leave the
+  table the same size. The clipboard is now parsed (HTML `<table>` first, then TSV) and written
+  cell by cell from the caret, growing the table when the data is larger. One undo reverts the
+  whole paste. Pastes wider than 20 columns or taller than 500 rows are refused rather than
+  truncated, and plain text or a URL still pastes normally.
+- **Added: local file uploads.** The media dialog takes a file from disk (button or drag-and-drop)
+  instead of requiring a URL you already host. The bytes travel inside the `sendRichMessage`
+  request itself, so no extra message appears in the chat and nothing is uploaded until you send.
+  Photos up to 10 MB, video and audio up to 50 MB. Local files work for a normal send only —
+  drafts and edits cannot carry uploads.
+- **Table cells are plain text only.** Telegram does not render media or inline styling inside a
+  table cell, so the formatting and insert menus are disabled while the caret is in one instead of
+  silently dropping what you add.
+
+---
+
 <a id="quick-start"></a>
 
 ## 🚀 Quick start
@@ -59,7 +88,7 @@ No coding, no server, no subscription. Point the app at a bot token and a chat, 
 Add the bot to your channel or group as an administrator.
 
 **2 — Install.** Grab a package from the
-[latest release](https://github.com/Aporis3674/TelegramFreeRich/releases/latest):
+[latest release](https://github.com/pouryare/TelegramFreeRich/releases/latest):
 
 | Platform | File | Notes |
 |---|---|---|
@@ -156,9 +185,9 @@ buttons and one salmon send button.
 | **Aa** | **Formatting** → Heading (opens H1–H6), Text, Quote, Pull quote, **Attribution** (the `<cite>` a quote may name), Code block, Footer, Divider |
 | **B** | **Text style** → Bold, Italic, Underline, Strikethrough, Spoiler, Subscript, Superscript, Marked |
 | ☰ | **Insert list** → Ordered list, Bullet list, Checklist *(see [Checklists](#checklists))*, Details |
-| ▦ | **Insert table** → an editable 3×3 table; a floating bar adds and removes rows and columns, and column widths drag on the borders |
+| ▦ | **Insert table** → an editable 3×3 table; a floating bar adds and removes rows and columns, and column widths drag on the borders. **Paste from Excel / Google Sheets / TSV** into a cell and the data is spread across cells, growing the table as needed (up to 20 columns) |
 | 🔗 | **Insert link** → a *Create link* panel with **Text** and **URL** fields |
-| 🖼 | **Insert media** → Photo or video (two or more become a slideshow), Audio file, Location, **Caption…** (the `<figcaption>` under a media item) |
+| 🖼 | **Insert media** → Photo or video (two or more URLs become a slideshow), Audio file — each by URL **or with *Choose file…* / drag-and-drop from disk** (photo JPEG/PNG/WebP ≤ 10 MB, video/audio ≤ 50 MB; uploaded together with the message, normal send mode only), Location, **Caption…** (the `<figcaption>` under a media item) |
 | Σ | **Insert formula** → asks for the formula, drops in a math block |
 | ✦ | The insert palette — search every block and format by name |
 | 🗑 ➤ | Clear the message · Send it (right-click to pick rich message, draft or edit) |

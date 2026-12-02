@@ -69,8 +69,69 @@ function isValidBusinessConnectionId(id) {
   return typeof id === 'string' && /^[A-Za-z0-9_-]{4,128}$/.test(id);
 }
 
+/** Largest upload per kind, in bytes. Mirrors `shared/uploads.js` (a test pins both). */
+const UPLOAD_LIMITS = Object.freeze({
+  photo: 10 * 1024 * 1024,
+  video: 50 * 1024 * 1024,
+  audio: 50 * 1024 * 1024,
+});
+const MAX_UPLOAD_FILES = 50;
+const UPLOAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * Validate a `sendRichMessage` upload request coming from the renderer.
+ *
+ * The renderer is not trusted with the bot token, so it is not trusted with an
+ * arbitrary multipart body either: this accepts exactly one shape — chat id,
+ * an html rich message, and files that each match a `media` entry — and the main
+ * process rebuilds the request from those parts.
+ *
+ * @param {{ chat_id?: unknown, rich_message?: unknown }} body
+ * @param {Array<{ id: unknown, name: unknown, mime: unknown, data: unknown }>} files
+ * @returns {{ ok: true } | { ok: false, description: string }}
+ */
+function validateUpload(body, files) {
+  const fail = (description) => ({ ok: false, description });
+  if (!body || typeof body !== 'object') return fail('Invalid request body');
+  if (typeof body.chat_id !== 'string' && typeof body.chat_id !== 'number') {
+    return fail('Invalid chat ID');
+  }
+  const rich = body.rich_message;
+  if (!rich || typeof rich !== 'object' || typeof rich.html !== 'string') {
+    return fail('Invalid rich message');
+  }
+  if (!Array.isArray(files) || files.length === 0 || files.length > MAX_UPLOAD_FILES) {
+    return fail('Invalid upload');
+  }
+  const media = Array.isArray(rich.media) ? rich.media : [];
+  if (media.length !== files.length) return fail('Upload does not match the message media');
+
+  const seen = new Set();
+  for (const file of files) {
+    if (!file || typeof file !== 'object') return fail('Invalid upload');
+    if (typeof file.id !== 'string' || !UPLOAD_ID.test(file.id) || seen.has(file.id)) {
+      return fail('Invalid upload id');
+    }
+    seen.add(file.id);
+    const entry = media.find((m) => m && m.id === file.id);
+    const kind = entry && entry.media && entry.media.type;
+    if (!entry || !UPLOAD_LIMITS[kind] || entry.media.media !== `attach://${file.id}`) {
+      return fail('Upload does not match the message media');
+    }
+    if (!rich.html.includes(`tg://${kind}?id=${file.id}`)) {
+      return fail('Upload is not referenced by the message');
+    }
+    const size = file.data && (file.data.byteLength ?? file.data.length);
+    if (!Number.isFinite(size) || size <= 0) return fail('Empty file');
+    if (size > UPLOAD_LIMITS[kind]) return fail('File too large');
+  }
+  return { ok: true };
+}
+
 module.exports = {
   ALLOWED_METHODS,
+  UPLOAD_LIMITS,
+  validateUpload,
   isValidToken,
   isValidChatId,
   isValidLang,

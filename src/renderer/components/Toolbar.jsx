@@ -35,6 +35,8 @@ import {
   insertFormula,
   insertLink,
   insertTable,
+  isActionEnabled,
+  isInTableCell,
 } from '../lib/editor-actions.js';
 import { useI18n } from '../i18n/index.js';
 
@@ -93,6 +95,12 @@ export default function Toolbar({ editor, ctx }) {
     (action) => {
       close();
       if (!editor) return;
+      // A table cell takes plain text only; the menu item is disabled, but a
+      // shortcut or a stale click must not slip past that.
+      if (!isActionEnabled(action, editor)) {
+        ctx.notify('toast.tableCellPlainText', 'info');
+        return;
+      }
       Promise.resolve(action.run(editor, ctx)).catch(() =>
         ctx.notify('toast.networkError', 'error'),
       );
@@ -105,6 +113,10 @@ export default function Toolbar({ editor, ctx }) {
     (fn) => {
       close();
       if (!editor) return;
+      if (isInTableCell(editor)) {
+        ctx.notify('toast.tableCellPlainText', 'info');
+        return;
+      }
       Promise.resolve(fn(editor, ctx)).catch(() => ctx.notify('toast.networkError', 'error'));
     },
     [editor, ctx, close],

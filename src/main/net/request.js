@@ -58,7 +58,13 @@ function proxyHint(error, proxyConfig) {
  *   timeoutMs?: number,
  *   maxBytes?: number,
  * }} deps
- * @returns {(url: string, payload?: object|null) => Promise<object>}
+ * @returns {(
+ *   url: string,
+ *   payload?: object|null,
+ *   options?: { raw?: { contentType: string, body: Buffer }, timeoutMs?: number },
+ * ) => Promise<object>}
+ *   `options.raw` sends a prepared body (a multipart upload) instead of the
+ *   JSON-encoded payload, through the very same session and proxy.
  */
 function createRequester({
   net,
@@ -67,10 +73,11 @@ function createRequester({
   timeoutMs = HTTP_TIMEOUT_MS,
   maxBytes = MAX_RESPONSE_BYTES,
 }) {
-  return function tgRequest(url, payload = null) {
+  return function tgRequest(url, payload = null, options = {}) {
     return new Promise((resolve, reject) => {
-      const isPost = payload !== null;
-      const data = isPost ? JSON.stringify(payload) : null;
+      const raw = options.raw || null;
+      const isPost = payload !== null || raw !== null;
+      const data = raw ? raw.body : isPost ? JSON.stringify(payload) : null;
 
       const request = net.request({
         method: isPost ? 'POST' : 'GET',
@@ -98,14 +105,14 @@ function createRequester({
         resolve(value);
       };
 
-      const timer = setTimeout(() => fail(new Error('Request timeout')), timeoutMs);
+      const timer = setTimeout(() => fail(new Error('Request timeout')), options.timeoutMs || timeoutMs);
 
       if (isPost) {
         // Content-Type only. Chromium computes Content-Length from the body it
         // is given and rejects a manually supplied one, so setting it here
         // failed every POST — every send — with `net::ERR_INVALID_ARGUMENT`,
         // while GET requests (the connection test) went through untouched.
-        request.setHeader('Content-Type', 'application/json');
+        request.setHeader('Content-Type', raw ? raw.contentType : 'application/json');
       }
 
       request.on('response', (response) => {

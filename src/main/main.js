@@ -13,6 +13,7 @@ const {
   isValidLang,
   isValidMethod,
   isValidBusinessConnectionId,
+  validateUpload,
 } = require('./security/validation');
 const { attachNavigationGuards } = require('./security/navigation');
 const {
@@ -22,8 +23,11 @@ const {
   publicProxyConfig,
 } = require('./net/proxy');
 const { createRequester } = require('./net/request');
+const { buildMultipart } = require('./net/multipart');
 
 const TELEGRAM_PROBE_URL = 'https://api.telegram.org/';
+/** A 50 MB upload over a proxy needs far longer than a JSON call. */
+const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 let mainWindow;
 let secureToken = '';
@@ -227,6 +231,41 @@ ipcMain.handle('tg-api', async (_event, { method, body }) => {
   try {
     const url = `https://api.telegram.org/bot${secureToken}/${method}`;
     return await tgRequest(url, body);
+  } catch (e) {
+    return { ok: false, description: e.message || 'Network error' };
+  }
+});
+
+/**
+ * sendRichMessage with local files attached.
+ *
+ * Telegram takes the bytes in the same request as the message: the html links
+ * `tg://photo?id=X`, `rich_message.media` maps X to `attach://X`, and X is also
+ * the multipart field name of the file. The renderer only supplies the parts;
+ * the body is rebuilt here, so it can never smuggle in other fields.
+ */
+ipcMain.handle('tg-send-upload', async (_event, { body, files } = {}) => {
+  if (!secureToken) {
+    return { ok: false, description: 'Bot token not configured' };
+  }
+  const check = validateUpload(body, files);
+  if (!check.ok) return check;
+
+  try {
+    const { contentType, body: payload } = buildMultipart({
+      fields: { chat_id: body.chat_id, rich_message: body.rich_message },
+      files: files.map((file) => ({
+        name: file.id,
+        filename: typeof file.name === 'string' && file.name ? file.name : file.id,
+        contentType: typeof file.mime === 'string' ? file.mime : undefined,
+        data: Buffer.from(file.data),
+      })),
+    });
+    const url = `https://api.telegram.org/bot${secureToken}/sendRichMessage`;
+    return await tgRequest(url, null, {
+      raw: { contentType, body: payload },
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    });
   } catch (e) {
     return { ok: false, description: e.message || 'Network error' };
   }

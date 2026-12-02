@@ -69,6 +69,13 @@ const BLOCK_MAP = {
  */
 export const LINK_SCHEMES = ['http:', 'https:', 'mailto:', 'tel:', 'tg:'];
 export const MEDIA_SCHEMES = ['http:', 'https:'];
+/**
+ * What the editor and the preview may display: the message's own schemes plus
+ * `blob:`, the in-memory URL of a local file chosen for upload. The serializer
+ * still emits only `MEDIA_SCHEMES` — a `blob:` source survives into the message
+ * solely when it is a registered upload, and then as a `tg://…?id=` link.
+ */
+export const EDITOR_MEDIA_SCHEMES = [...MEDIA_SCHEMES, 'blob:'];
 
 /**
  * Escape text for HTML output.
@@ -125,6 +132,9 @@ export function safeUrl(raw, schemes = LINK_SCHEMES) {
  * @param {object} [options]
  * @param {(html: string) => Document} [options.parse] - Injected for tests.
  * @param {boolean} [options.inlineChecklist] - Render task lists into the body.
+ * @param {(src: string) => ({ id: string, kind: string }|null)} [options.resolveUpload]
+ *   Maps a `blob:` source to the local file chosen for it. A match is written as
+ *   a `tg://photo|video|audio?id=` link and reported in `uploads`.
  * @returns {{
  *   html: string,
  *   checklist: Array<{ text: string, done: boolean }>,
@@ -132,6 +142,7 @@ export function safeUrl(raw, schemes = LINK_SCHEMES) {
  *   blocks: number,
  *   media: number,
  *   chars: number,
+ *   uploads: Array<{ id: string, kind: string, src: string }>,
  * }}
  */
 export function serializeEditorHtml(editorHtml, options = {}) {
@@ -147,6 +158,9 @@ export function serializeEditorHtml(editorHtml, options = {}) {
     media: 0,
     checklist: [],
     inlineChecklist: !!options.inlineChecklist,
+    resolveUpload: options.resolveUpload || null,
+    /** @type {Array<{ id: string, kind: string, src: string }>} */
+    uploads: [],
   };
   const html = root ? childrenToHtml(root, state) : '';
   const text = root ? root.textContent || '' : '';
@@ -158,7 +172,34 @@ export function serializeEditorHtml(editorHtml, options = {}) {
     blocks: state.blocks,
     media: state.media,
     chars: text.length,
+    uploads: state.uploads,
   };
+}
+
+/**
+ * The `src` a media element contributes to the message.
+ *
+ * A registered local file becomes `tg://<kind>?id=<id>` and is recorded in
+ * `state.uploads`, so the caller can attach the bytes; anything else must be an
+ * http(s) URL. A local file of the wrong kind for its element (a video file on
+ * an `<img>`) is dropped rather than sent mislabelled.
+ *
+ * @param {Element} el
+ * @param {'photo'|'video'|'audio'} kind
+ * @param {object} state
+ * @returns {string}
+ */
+function mediaSrc(el, kind, state) {
+  const raw = el.getAttribute('src') || '';
+  const upload = state.resolveUpload && /^blob:/i.test(raw) ? state.resolveUpload(raw) : null;
+  if (upload) {
+    if (upload.kind !== kind) return '';
+    if (!state.uploads.some((u) => u.id === upload.id)) {
+      state.uploads.push({ id: upload.id, kind, src: raw });
+    }
+    return `tg://${kind}?id=${upload.id}`;
+  }
+  return safeUrl(raw, MEDIA_SCHEMES);
 }
 
 /**
@@ -273,7 +314,7 @@ function nodeToHtml(node, state, inlineOnly) {
   }
 
   if (tag === 'IMG') {
-    const src = safeUrl(el.getAttribute('src') || '', MEDIA_SCHEMES);
+    const src = mediaSrc(el, 'photo', state);
     if (!src) return '';
     state.blocks += 1;
     state.media += 1;
@@ -281,11 +322,11 @@ function nodeToHtml(node, state, inlineOnly) {
   }
 
   if (tag === 'VIDEO' || tag === 'AUDIO') {
-    const src = safeUrl(el.getAttribute('src') || '', MEDIA_SCHEMES);
+    const name = tag.toLowerCase();
+    const src = mediaSrc(el, name, state);
     if (!src) return '';
     state.blocks += 1;
     state.media += 1;
-    const name = tag.toLowerCase();
     return `<${name} src="${escapeAttr(src)}"></${name}>${figcaptionOf(el)}`;
   }
 
@@ -450,11 +491,19 @@ function galleryToHtml(el, state) {
 /**
  * Build the `InputRichMessage` object.
  * @param {string} html
- * @param {{ isRtl?: boolean, skipEntityDetection?: boolean }} [options]
+ * @param {{ isRtl?: boolean, skipEntityDetection?: boolean, uploads?: Array<{ id: string, kind: string }> }} [options]
  * @returns {object}
  */
 export function buildInputRichMessage(html, options = {}) {
   const richMessage = { html };
+  // Local files ride in the same request as `attach://` parts; `media` is what
+  // ties each `tg://…?id=` link in the html to its part.
+  if (options.uploads && options.uploads.length) {
+    richMessage.media = options.uploads.map((u) => ({
+      id: u.id,
+      media: { type: u.kind, media: `attach://${u.id}` },
+    }));
+  }
   if (options.isRtl) richMessage.is_rtl = true;
   if (options.skipEntityDetection) richMessage.skip_entity_detection = true;
   return richMessage;

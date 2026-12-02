@@ -40,7 +40,8 @@ import {
   QuoteAttribution,
   Spoiler,
 } from './extensions.js';
-import { MEDIA_SCHEMES, safeUrl } from '../../shared/html-serializer.js';
+import { EDITOR_MEDIA_SCHEMES, safeUrl } from '../../shared/html-serializer.js';
+import { createTablePasteHandler } from '../lib/table-paste.js';
 
 /**
  * `Image` with the same URL filter the rest of the app uses.
@@ -57,7 +58,7 @@ const SafeImage = Image.extend({
       {
         tag: this.options.allowBase64 ? 'img[src]' : 'img[src]:not([src^="data:"])',
         getAttrs: (el) => {
-          const src = safeUrl(el.getAttribute('src'), MEDIA_SCHEMES);
+          const src = safeUrl(el.getAttribute('src'), EDITOR_MEDIA_SCHEMES);
           return src ? { src } : false;
         },
       },
@@ -70,10 +71,11 @@ const SafeImage = Image.extend({
  *   placeholder: string,
  *   onUpdate: (html: string, text: string) => void,
  *   t: (key: string) => string,
+ *   onPasteRejected?: (reason: 'columns'|'rows'|'merged') => void,
  * }} options
  * @returns {import('@tiptap/react').Editor|null}
  */
-export default function useTfrEditor({ placeholder, onUpdate, t }) {
+export default function useTfrEditor({ placeholder, onUpdate, t, onPasteRejected }) {
   return useEditor({
     extensions: [
       StarterKit.configure({
@@ -115,6 +117,9 @@ export default function useTfrEditor({ placeholder, onUpdate, t }) {
     },
     editorProps: {
       attributes: { class: 'tfr-editor' },
+      // Runs before the table plugin's own paste, so a spreadsheet pasted into
+      // a cell is spread across cells instead of repeated in each of them.
+      handlePaste: createTablePasteHandler({ onReject: onPasteRejected }),
     },
   });
 }

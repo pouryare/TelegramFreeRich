@@ -2,9 +2,10 @@
  * Dialog — promise-based panels replacing the browser `prompt()` / `confirm()`
  * (blocked in Electron and visually foreign).
  *
- * Three kinds:
+ * Four kinds:
  *   askText({ titleKey, placeholder|placeholderKey, value }) → Promise<string|null>
  *   askLink({ text, url })                     → Promise<{text, url}|null>
+ *   askMedia({ titleKey, placeholder, accept }) → Promise<{ url } | { file } | null>
  *   confirm({ titleKey, bodyKey, confirmKey }) → Promise<boolean>
  *
  * @module components/Dialog
@@ -20,6 +21,7 @@ const DialogContext = createContext(null);
  * @returns {{
  *   askText: (opts?: object) => Promise<string|null>,
  *   askLink: (opts?: object) => Promise<{text: string, url: string}|null>,
+ *   askMedia: (opts?: object) => Promise<{url: string}|{file: File}|null>,
  *   confirm: (opts?: object) => Promise<boolean>,
  * }}
  */
@@ -39,13 +41,24 @@ export function DialogProvider({ children }) {
   const [value, setValue] = useState('');
   const [linkText, setLinkText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [dragOver, setDragOver] = useState(false);
   const firstFieldRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const askText = useCallback(
     (options = {}) =>
       new Promise((resolve) => {
         setValue(options.value || '');
         setDialog({ kind: 'text', options, resolve });
+      }),
+    [],
+  );
+
+  const askMedia = useCallback(
+    (options = {}) =>
+      new Promise((resolve) => {
+        setValue('');
+        setDialog({ kind: 'media', options, resolve });
       }),
     [],
   );
@@ -75,6 +88,7 @@ export function DialogProvider({ children }) {
       setValue('');
       setLinkText('');
       setLinkUrl('');
+      setDragOver(false);
     },
     [dialog],
   );
@@ -86,7 +100,11 @@ export function DialogProvider({ children }) {
   const accept = () => {
     if (!dialog) return;
     if (dialog.kind === 'confirm') finish(true);
-    else if (dialog.kind === 'link') {
+    else if (dialog.kind === 'media') {
+      // A typed URL; a chosen or dropped file resolves on its own (pickFile).
+      if (!value.trim()) return;
+      finish({ url: value });
+    } else if (dialog.kind === 'link') {
       if (!linkUrl.trim()) return;
       finish({ text: linkText, url: linkUrl });
     } else {
@@ -98,6 +116,11 @@ export function DialogProvider({ children }) {
       // are unaffected.
       finish(value);
     }
+  };
+
+  /** A chosen or dropped file resolves the dialog at once. */
+  const pickFile = (file) => {
+    if (file) finish({ file });
   };
 
   useEffect(() => {
@@ -118,7 +141,7 @@ export function DialogProvider({ children }) {
   }, [dialog, finish, cancelled]);
 
   return (
-    <DialogContext.Provider value={{ askText, askLink, confirm }}>
+    <DialogContext.Provider value={{ askText, askLink, askMedia, confirm }}>
       {children}
 
       {dialog && (
@@ -151,6 +174,49 @@ export function DialogProvider({ children }) {
                 onChange={(event) => setValue(event.target.value)}
                 onKeyDown={(event) => event.key === 'Enter' && accept()}
               />
+            )}
+
+            {dialog.kind === 'media' && (
+              <>
+                <input
+                  ref={firstFieldRef}
+                  className="dialog-input"
+                  type="text"
+                  value={value}
+                  placeholder={dialog.options.placeholder || ''}
+                  onChange={(event) => setValue(event.target.value)}
+                  onKeyDown={(event) => event.key === 'Enter' && accept()}
+                />
+                <div
+                  className={`dialog-drop${dragOver ? ' over' : ''}`}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setDragOver(true);
+                  }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setDragOver(false);
+                    pickFile(event.dataTransfer.files && event.dataTransfer.files[0]);
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="dialog-btn"
+                    onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                  >
+                    {t('media.chooseFile')}
+                  </button>
+                  <span className="dialog-drop-hint">{t('media.dropHint')}</span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    hidden
+                    accept={dialog.options.accept}
+                    onChange={(event) => pickFile(event.target.files && event.target.files[0])}
+                  />
+                </div>
+              </>
             )}
 
             {dialog.kind === 'link' && (
@@ -190,7 +256,10 @@ export function DialogProvider({ children }) {
               <button
                 type="button"
                 className={`dialog-btn primary${dialog.options.danger ? ' danger' : ''}`}
-                disabled={dialog.kind === 'link' && !linkUrl.trim()}
+                disabled={
+                  (dialog.kind === 'link' && !linkUrl.trim()) ||
+                  (dialog.kind === 'media' && !value.trim())
+                }
                 onClick={accept}
               >
                 {t(

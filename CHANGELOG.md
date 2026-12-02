@@ -1,5 +1,37 @@
 # Changelog
 
+## [Unreleased]
+
+## [5.5.1] - 2026-12-02
+
+Fork of [Aporis3674/TelegramFreeRich](https://github.com/Aporis3674/TelegramFreeRich). First
+release from this fork; everything below is relative to upstream 5.5.0.
+
+### Fixed — pasting a spreadsheet into a table cell
+- Tabular clipboard data (`text/html` `<table>` or tab-separated text) is now written cell by cell
+  from the caret cell, instead of being repeated in every cell. The table grows to fit (up to
+  Telegram's 20 columns; beyond that the paste is refused rather than truncated), merged source
+  cells are flattened, and one undo reverts the whole paste. Plain text and URLs paste as before
+- Growing the table no longer throws `RangeError: Position N out of range`: the low-level
+  `addRow`/`addColumn` helpers invalidate the cached table offset when called in a loop, so the
+  table is now rebuilt as one node and swapped in with a single `replaceWith` — which also makes
+  the paste exactly one undo step
+- A paste smaller than the table no longer shrinks it, and two identically shaped rows no longer
+  collide and repeat the first row's values
+
+### Added — upload a local photo, video or audio file
+- *Photo or video* and *Audio file* gain **Choose file…** and drag-and-drop. The file is sent in the
+  same `sendRichMessage` request (`tg://photo|video|audio?id=` links + `rich_message.media` +
+  `attach://` multipart parts), through the existing Chromium/proxy request path — no stray
+  `sendPhoto` message. Normal send mode only: drafts cannot upload files
+- Photos up to 10 MB, video and audio up to 50 MB, matching the Bot API's own limits for
+  `api.telegram.org`
+
+### Changed — table cells are plain text only
+- Telegram does not render media or inline styling inside a table cell, so the formatting, list,
+  link, media and insert menus are disabled while the caret sits in one, rather than accepting
+  content that the serializer would silently drop. A toast explains why
+
 ## [5.5.0] - 2026-07-27
 
 A full review of the codebase. No new features — ten defects found and fixed, each one verified
